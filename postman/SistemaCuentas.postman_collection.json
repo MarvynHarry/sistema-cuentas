@@ -1,0 +1,318 @@
+{
+  "info": {
+    "name": "Sistema de cuentas",
+    "description": "Requiere la API en ejecución y los datos de database/02-datos-prueba.sql.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "cuentaOrigen",
+      "value": "1000000001"
+    },
+    {
+      "key": "cuentaDestino",
+      "value": "1000000002"
+    },
+    {
+      "key": "cuentaInactiva",
+      "value": "1000000004"
+    },
+    {
+      "key": "cuentaDolares",
+      "value": "2000000001"
+    }
+  ],
+  "item": [
+    {
+      "name": "Cuentas",
+      "item": [
+        {
+          "name": "Consultar todas las cuentas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cuentas"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve cuentas', () => pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar transacciones de una cuenta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cuentas/{{cuentaOrigen}}/transacciones?pagina=1&tamano=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve las transacciones de la cuenta', () => {",
+                  "    const pagina = pm.response.json();",
+                  "    pm.expect(pagina.numeroCuenta).to.eql(pm.collectionVariables.get('cuentaOrigen'));",
+                  "    pm.expect(pagina.transacciones).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Transferencias",
+      "item": [
+        {
+          "name": "Transferir entre cuentas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transferencias",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": \"{{cuentaOrigen}}\",\n  \"cuentaDestino\": \"{{cuentaDestino}}\",\n  \"monto\": 100.5,\n  \"descripcion\": \"Prueba desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Devuelve el comprobante', () => {",
+                  "    const comprobante = pm.response.json();",
+                  "    pm.expect(comprobante.id).to.be.above(0);",
+                  "    pm.expect(comprobante.monto).to.eql(100.5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Casos de error",
+      "item": [
+        {
+          "name": "Cuenta inexistente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cuentas/999/transacciones"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Explica el error', () => pm.expect(pm.response.json().detail).to.include('No existe'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Balance insuficiente (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transferencias",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": \"{{cuentaOrigen}}\",\n  \"cuentaDestino\": \"{{cuentaDestino}}\",\n  \"monto\": 999999999,\n  \"descripcion\": \"Prueba desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Explica el error', () => pm.expect(pm.response.json().detail).to.include('balance suficiente'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cuenta inactiva (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transferencias",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": \"{{cuentaOrigen}}\",\n  \"cuentaDestino\": \"{{cuentaInactiva}}\",\n  \"monto\": 10,\n  \"descripcion\": \"Prueba desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Explica el error', () => pm.expect(pm.response.json().detail).to.include('inactiva'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Monedas distintas (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transferencias",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": \"{{cuentaOrigen}}\",\n  \"cuentaDestino\": \"{{cuentaDolares}}\",\n  \"monto\": 10,\n  \"descripcion\": \"Prueba desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Explica el error', () => pm.expect(pm.response.json().detail).to.include('misma moneda'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Monto inválido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transferencias",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": \"{{cuentaOrigen}}\",\n  \"cuentaDestino\": \"{{cuentaDestino}}\",\n  \"monto\": 0,\n  \"descripcion\": \"Prueba desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica el error', () => pm.expect(pm.response.json().detail).to.include('mayor que cero'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Misma cuenta (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transferencias",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": \"{{cuentaOrigen}}\",\n  \"cuentaDestino\": \"{{cuentaOrigen}}\",\n  \"monto\": 10,\n  \"descripcion\": \"Prueba desde Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica el error', () => pm.expect(pm.response.json().detail).to.include('distintas'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
